@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "909312662569",
+    "project_id": "memory-quest-df472",
+    "storage_bucket": "memory-quest-df472.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:909312662569:android:9b5c11b4c081a0ecb71038",
+        "android_client_info": {
+          "package_name": "com.yugkavar.memoryquest"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "909312662569-kgsm25hneqv9r3clbm281r6ovso2c9bi.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.yugkavar.memoryquest",
+            "certificate_hash": "4a05b64b5f441a684417c28cfe19768088c9e281"
+          }
+        },
+        {
+          "client_id": "909312662569-dp9q5doua3ue9r8tmiivv30tb8q46skk.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAbHgXgUdQRctv5NqexzKCQsMEEM0nJgdU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "909312662569-dp9q5doua3ue9r8tmiivv30tb8q46skk.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
