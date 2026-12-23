@@ -1,4 +1,5 @@
 import { $, plural } from './dom';
+import { canShare, share } from './native';
 import { symbolOf, symbolSvg } from './symbols';
 import { WORLDS, worldOf } from './worlds';
 
@@ -73,7 +74,7 @@ export async function openShare(c: ShareCard): Promise<void> {
   current = { message: c.link ? `${c.text} ${c.link}` : c.text, file: null };
   $('share-text').textContent = current.message;
   $('share-note').textContent = '';
-  $('share-send').hidden = !navigator.share;
+  $('share-send').hidden = !canShare;
   const img = $<HTMLImageElement>('share-picture');
   img.removeAttribute('src');
   img.alt = `Picture: level ${c.level} in ${plural(c.moves, 'move')}, ${plural(c.stars, 'star')}`;
@@ -100,11 +101,9 @@ async function copy() {
 $('share-copy').addEventListener('click', copy);
 $('share-close').addEventListener('click', () => $<HTMLDialogElement>('share').close());
 $('share-send').addEventListener('click', async () => {
-  const { message, file } = current;
   try {
-    await navigator.share(file && navigator.canShare?.({ files: [file] }) ? { text: message, files: [file] } : { text: message });
-  } catch (e) {
-    if ((e as Error).name === 'AbortError') return; // the player closed the share menu
+    await share(current.message, current.file);
+  } catch {
     $('share-send').hidden = true;
     await copy();
   }

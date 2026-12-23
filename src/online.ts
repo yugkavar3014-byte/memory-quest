@@ -4,6 +4,7 @@ import { inviteHash } from './challenge';
 import { $, plural } from './dom';
 import { REFERRAL } from './economy';
 import { LAST_FIXED_LEVEL } from './levels';
+import { CAN_LOG_IN, share } from './native';
 import { AVATARS, PROFILE_KEY, Profile } from './profile';
 import { PROGRESS_KEY, Progress } from './progress';
 import { mergeSaves, type SaveData } from './save';
@@ -34,7 +35,7 @@ export class Online {
     this.wire();
     this.fill();
     this.draw();
-    if (!CLOUD) return;
+    if (!CLOUD || !CAN_LOG_IN) return;
     this.cloud = new Cloud(CLOUD, EMULATOR);
     if (EMULATOR) (window as any).testLogin = (sub: string) => this.cloud!.testLogin(sub);
     this.cloud.onUser((user) => { this.code = ''; this.friends = []; this.draw(); if (user) void this.welcome(user.uid); });
@@ -211,7 +212,7 @@ export class Online {
     });
     $('code-copy').addEventListener('click', (e) => this.attempt(e.currentTarget as HTMLElement, async () => {
       const text = `Play Memory Quest with me! My friend code is ${this.code}. We both get ${REFERRAL.diamonds} diamonds when you finish level ${REFERRAL.level}.${SITE_URL ? ` ${SITE_URL}${inviteHash(this.code)}` : ''}`;
-      try { await navigator.share({ text }); return ''; } catch (err) { if ((err as Error).name === 'AbortError') return ''; }
+      try { await share(text); return ''; } catch { /* no share menu here: copy instead */ }
       try { await navigator.clipboard.writeText(text); return 'Copied. Paste it in a chat with your friend.'; } catch { return `Tell your friend this code: ${this.code}`; }
     }));
 

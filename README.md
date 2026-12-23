@@ -1,7 +1,8 @@
 # Memory Quest
 
 A card-matching memory game with 1000 levels in 20 worlds.
-Phases 1 to 4 of `PLAN.md` are done. Login and cloud saves are built, and
+Phases 1 to 4 of `PLAN.md` are done, and the Android app is being prepared
+(see [STORE.md](STORE.md)). Login and cloud saves are built, and
 switch on after the steps in [FIREBASE_SETUP.md](FIREBASE_SETUP.md).
 
 - `npm install`: download the tools (first time only)
@@ -20,6 +21,7 @@ Where things are, in `src/`:
 - `cloud.ts`: everything that talks to Firebase. `online.ts`: the profile screen
 - `save.ts`: joins saves from two devices without losing or doubling anything
 - `challenge.ts`, `share.ts`: links and pictures for friends
+- `native.ts`: what works differently in the phone app
 - `levels.ts`: the rules that make all 1000 levels. **Tune difficulty here.**
 - `game.ts`: the matching rules, and twists such as ice and bombs
 - `twists.ts`: what players read about each twist

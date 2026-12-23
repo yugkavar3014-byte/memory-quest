@@ -12,6 +12,8 @@ const TABS: { id: string; name: string; groups: { slot: Slot; title: string; sta
   { id: 'effects', name: 'Effects', groups: [{ slot: 'flip', title: 'Card flips', standard: 'Turn' }, { slot: 'party', title: 'Match celebrations', standard: 'None' }] },
   { id: 'coins', name: 'Coins', groups: [] },
 ];
+// Nothing to buy there until Phase 6, and stores don't like empty shops.
+if (import.meta.env.VITE_STORE === '1') TABS.pop();
 const SLOT_NAME: Record<Slot, string> = { tap: 'tap animation', theme: 'theme', back: 'card back', flip: 'card flip', party: 'match celebration' };
 /** "Hearts tap animation", for suggestions. */
 export const fullName = (i: Item) => `${i.name} ${SLOT_NAME[i.slot]}`;

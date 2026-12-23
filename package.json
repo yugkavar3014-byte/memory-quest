@@ -9,9 +9,11 @@
     "check": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "test:cloud": "CLOUD=1 npx -y firebase-tools@15 emulators:exec --project demo-memory-quest \"vitest run\"",
-    "deploy": "npm run build && npx -y firebase-tools@15 deploy --only hosting,firestore:rules"
+    "deploy": "npm run build && npx -y firebase-tools@15 deploy --only hosting,firestore:rules",
+    "android": "VITE_STORE=1 npm run build && cap sync android && cd android && ./gradlew bundleRelease"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
     "@fontsource/baloo-2": "^5.3.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
@@ -19,6 +21,12 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@capacitor-firebase/authentication": "^9.0.0",
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.3",
     "firebase": "^13.5.1"
   }
 }

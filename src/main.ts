@@ -11,6 +11,7 @@ import { burst, burstFrom, clearEffects } from './effects';
 import { Game, type Card } from './game';
 import { LAST_FIXED_LEVEL, LEVEL_COUNT, MOVE_LIMIT_START, TWIST_STARTS, WORLD_SIZE, dealLevel, levelConfig, starsFor, type Twist } from './levels';
 import { LOOKS, applyLook, thumb } from './looks';
+import { onBack } from './native';
 import { Online } from './online';
 import { Profile } from './profile';
 import { Progress } from './progress';
@@ -25,7 +26,8 @@ import { WORLDS, firstLevel, lastLevel, worldOf } from './worlds';
 
 // Testing tools: the "open every level" switch and the free-money button. On the
 // public address they only show when "?test" is added to it.
-const TESTING = location.host !== new URL(SITE_URL).host || location.search === '?test'; // Set to false before release!
+// Builds for the app stores never have them.
+const TESTING = import.meta.env.VITE_STORE !== '1' && (location.host !== new URL(SITE_URL).host || location.search === '?test');
 const MISS_MS = 800;        // how long a wrong set stays visible
 const TUTORIAL_LEVELS = 3;  // levels that show the pointing hand
 const HINT_AFTER = 3;       // losses in a row before a free hint is offered
@@ -623,6 +625,18 @@ $('open-all').addEventListener('change', (e) => { progress.openAll = (e.target a
 $('fan').innerHTML = [0, 2, 7].map((s) => `<div class="face" style="background:${symbolOf(s).bg}">${symbolSvg(s)}</div>`).join('');
 drawMute();
 showHome();
+// ---------- The phone's back button ----------
+void onBack(() => {
+  const open = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].at(-1);
+  if (open?.id === 'result') showMap();
+  else if (open) open.close();
+  else if (!$('game').hidden) showMap();
+  else if (!$('shop').hidden) $('shop-back').click();
+  else if (!$('me').hidden) $('me-back').click();
+  else return false;
+  return true;
+});
+
 // ---------- Links from friends ----------
 function openLink(): boolean {
   const { challenge: dare, code } = readLink(location.hash);

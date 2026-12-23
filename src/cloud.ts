@@ -1,13 +1,14 @@
 import { initializeApp, type FirebaseOptions } from 'firebase/app';
 import {
   FacebookAuthProvider, GoogleAuthProvider, browserLocalPersistence, browserPopupRedirectResolver, connectAuthEmulator, deleteUser,
-  inMemoryPersistence, indexedDBLocalPersistence, initializeAuth, onAuthStateChanged, reauthenticateWithPopup, signInWithCredential, signInWithPopup, signOut,
+  inMemoryPersistence, indexedDBLocalPersistence, initializeAuth, onAuthStateChanged, reauthenticateWithCredential, reauthenticateWithPopup, signInWithCredential, signInWithPopup, signOut,
   type Auth, type User,
 } from 'firebase/auth';
 import {
   collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, query, runTransaction, setDoc, updateDoc, where, writeBatch,
   type Firestore,
 } from 'firebase/firestore/lite';
+import { IS_APP, forgetGoogle, googleToken } from './native';
 import { mergeSaves, type SaveData } from './save';
 
 // All talking to Firebase happens here. The rest of the game doesn't know about it.
@@ -46,12 +47,19 @@ export class Cloud {
   onUser(fn: (user: User | null) => void): void {
     onAuthStateChanged(this.auth, (u) => { this.code = ''; fn(u); });
   }
-  async logIn(w: LoginWith): Promise<void> { await signInWithPopup(this.auth, provider(w), browserPopupRedirectResolver); }
+  async logIn(w: LoginWith): Promise<void> {
+    // Google doesn't allow its login page inside apps, so the app uses the phone's own login.
+    if (IS_APP) await signInWithCredential(this.auth, GoogleAuthProvider.credential(await googleToken()));
+    else await signInWithPopup(this.auth, provider(w), browserPopupRedirectResolver);
+  }
   /** Only works with the practice servers, which accept made-up players. */
   async testLogin(sub: string): Promise<void> {
     await signInWithCredential(this.auth, GoogleAuthProvider.credential(JSON.stringify({ sub, email: `${sub}@example.com`, email_verified: true })));
   }
-  async logOut(): Promise<void> { await signOut(this.auth); }
+  async logOut(): Promise<void> {
+    await signOut(this.auth);
+    await forgetGoogle().catch(() => {}); // so the next login can choose another account
+  }
 
   // ---------- Saves ----------
   /** Joins this device's save with the one in the cloud, stores the result and returns it. */
@@ -137,7 +145,8 @@ export class Cloud {
     const loggedIn = Date.parse(user.metadata.lastSignInTime ?? '');
     if (!(Date.now() - loggedIn < 4 * 60_000)) {
       const used = user.providerData[0]?.providerId === 'facebook.com' ? 'facebook' : 'google';
-      await reauthenticateWithPopup(user, provider(used), browserPopupRedirectResolver);
+      if (IS_APP) await reauthenticateWithCredential(user, GoogleAuthProvider.credential(await googleToken()));
+      else await reauthenticateWithPopup(user, provider(used), browserPopupRedirectResolver);
     }
     const mine = collection(this.db, 'friendships');
     const [friends, sent, own] = await Promise.all([
@@ -162,7 +171,7 @@ export class Cloud {
 /** What to tell the player when something online fails. Empty = they changed their mind. */
 export function explain(error: unknown): string {
   const code = String((error as { code?: string })?.code ?? '');
-  if (/popup-closed|cancelled-popup|user-cancelled/.test(code)) return '';
+  if (/popup-closed|cancelled-popup|user-cancelled/.test(code) || /cancel/i.test(String((error as Error)?.message ?? ''))) return '';
   if (/popup-blocked/.test(code)) return 'Your browser blocked the login window. Allow pop-ups for this game, then try again.';
   if (/different-credential/.test(code)) return 'You already have an account with this email. Log in the way you did before.';
   if (/unauthorized-domain|operation-not-allowed|configuration-not-found/.test(code)) return 'Login is not set up for this address yet.';
