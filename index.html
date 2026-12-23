@@ -10,6 +10,7 @@
 <body>
 <main id="home">
   <section class="poster">
+    <div class="purse"><p class="funds"></p><button class="icon" id="gift" type="button" aria-label="Daily reward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7q-5 0-5-3t5 3q0-6 5-3t-5 3"/></svg></button><button class="shop-link" id="open-shop" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1 13H5zM8 10V6a4 4 0 0 1 8 0v4"/></svg>Shop</button></div>
     <div class="fan" id="fan" aria-hidden="true"></div>
     <h1>Memory Quest</h1>
     <p>Turn over two cards. Find every pair.</p>
@@ -25,6 +26,7 @@
     <div class="map"><svg id="trail" viewBox="0 0 100 200" preserveAspectRatio="none" aria-hidden="true"></svg><ol id="level-list"></ol></div>
     <p id="total"></p>
     <label class="testing" id="testing"><input type="checkbox" id="open-all"> Testing: open every level (results aren't saved)</label>
+    <button class="chip" id="test-money" type="button">Testing: add 1000 coins and 100 diamonds</button>
   </section>
 </main>
 
@@ -40,7 +42,21 @@
     <p id="note" aria-hidden="true"></p><p id="timer" role="timer"></p>
   </div>
   <div id="board" role="group" aria-label="Cards"></div>
-  <div class="foot"><p id="tip"></p><button class="chip" id="twists" type="button" hidden></button><button class="chip hint" id="hint" type="button" hidden>Free hint</button></div>
+  <div class="foot"><p id="tip"></p><button class="chip" id="twists" type="button" hidden></button><button class="chip hint" id="hint" type="button" hidden>Free hint</button><button class="chip" id="reveal" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21.5h4M8.5 15q-3-2-3-6a6.5 6.5 0 0 1 13 0q0 4-3 6z"/></svg><span id="reveal-text"></span></button></div>
+</main>
+
+<main id="shop" hidden>
+  <header class="bar">
+    <button class="icon" id="shop-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h1>Shop</h1>
+    <p class="funds"></p>
+  </header>
+  <div id="shop-tabs" role="tablist" aria-label="Shop sections"></div>
+  <section id="shop-try" aria-label="Try it">
+    <div id="stage"></div>
+    <div class="deal"><p><strong id="shop-name"></strong><span>Tap the cards to try it</span></p><button class="cta" id="shop-action" type="button"></button></div>
+  </section>
+  <div id="shop-items" role="tabpanel"></div>
 </main>
 
 <dialog id="result" aria-labelledby="result-title">
@@ -48,9 +64,18 @@
   <h2 id="result-title"></h2>
   <p id="result-text"></p>
   <p id="result-goal"></p>
+  <p id="result-pay" class="pay"></p>
   <button class="cta" id="result-main" type="button"></button>
-  <div class="row"><button class="quiet" id="result-again" type="button">Play again</button><button class="quiet" id="result-home" type="button">Levels</button></div>
+  <div id="offer" hidden><span id="offer-pic"></span><p id="offer-text"></p><div class="row"><button class="quiet" id="offer-see" type="button">Preview</button><button class="quiet" id="offer-no" type="button">No thanks</button></div></div>
+  <div class="row" id="result-row"><button class="quiet" id="result-again" type="button">Play again</button><button class="quiet" id="result-home" type="button">Levels</button></div>
 </dialog>
+<dialog id="daily" aria-labelledby="daily-title">
+  <h2 id="daily-title">Daily reward</h2>
+  <p id="daily-text"></p>
+  <ol id="days"></ol>
+  <button class="cta" id="daily-ok" type="button"></button>
+</dialog>
+<div id="fx" aria-hidden="true"></div>
 <dialog id="info" aria-labelledby="info-title">
   <h2 id="info-title"></h2>
   <div id="info-list"></div>

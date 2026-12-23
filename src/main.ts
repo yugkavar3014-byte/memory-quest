@@ -3,25 +3,30 @@ import '@fontsource/baloo-2/latin-600.css';
 import '@fontsource/baloo-2/latin-700.css';
 import '@fontsource/baloo-2/latin-800.css';
 import './style.css';
+import { $, money, plural, price } from './dom';
+import { DAILY, DAILY_AFTER_LEVEL, hintPrice, rewardFor, type Item, type Money } from './economy';
+import { burst, burstFrom, clearEffects } from './effects';
 import { Game, type Card } from './game';
 import { LAST_FIXED_LEVEL, LEVEL_COUNT, MOVE_LIMIT_START, TWIST_STARTS, WORLD_SIZE, dealLevel, levelConfig, starsFor, type Twist } from './levels';
+import { LOOKS, applyLook, thumb } from './looks';
 import { Progress } from './progress';
 import { seededRandom } from './rng';
+import { Shop, fullName } from './shop';
 import { play, startMusic, stopMusic } from './sound';
 import { HOURGLASS, KEY, symbolOf, symbolSvg } from './symbols';
 import { TWISTS } from './twists';
-import { WORLDS, applyWorld, firstLevel, lastLevel, worldOf } from './worlds';
+import { Wallet } from './wallet';
+import { WORLDS, firstLevel, lastLevel, worldOf } from './worlds';
 
-const TESTING = true;       // shows the "open every level" switch. Set to false before release!
+const TESTING = true;       // shows the testing switch and the free-money button. Set to false before release!
 const MISS_MS = 800;        // how long a wrong set stays visible
 const TUTORIAL_LEVELS = 3;  // levels that show the pointing hand
 const HINT_AFTER = 3;       // losses in a row before a free hint is offered
 const BONUS_MS = 10_000;    // time won with the hourglass
 const BOMB_MS = 5_000;      // time lost to a bomb
 const TIMER_START = 11;
+const REVEAL_MS = 1500;     // how long a paid hint shows a card
 
-const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const STAR = 'm12 1.5 3.2 6.9 7.5.9-5.5 5.2 1.4 7.4L12 18.2l-6.6 3.7 1.4-7.4L1.3 9.3l7.5-.9z';
 const stars = (got: number) =>
@@ -34,6 +39,7 @@ const BOLT = `<span class="bolt">${LOCK}</span>`;
 // Reading localStorage itself can throw when a browser blocks it.
 const storage = (() => { try { return window.localStorage; } catch { return { getItem: () => null, setItem: () => {} }; } })();
 const progress = new Progress(storage);
+const wallet = new Wallet(storage, Array.from({ length: LEVEL_COUNT }, (_, i) => ({ level: i + 1, stars: progress.best(i + 1)?.stars ?? 0 })).filter((f) => f.stars > 0));
 const sound = (name: Parameters<typeof play>[0]) => play(name, progress.muted);
 const buzz = (pattern: number | number[]) => { try { navigator.vibrate?.(pattern); } catch { /* not supported */ } };
 const say = (text: string) => { $('say').textContent = text; };
@@ -47,11 +53,42 @@ let running = false;  // the clock starts on the first tap
 let ready = false;    // false while cards are being shown or a message is open
 let peeking = false;
 let hintUsed = false;
+let choosing = false;                 // the player tapped the bulb and must choose a card
+let revealed: number | null = null;   // the card a paid hint is showing
 let lastTick = 0;
 let over = true;
 let timeouts: number[] = [];
 const later = (fn: () => void, ms: number) => timeouts.push(window.setTimeout(fn, ms));
 const clearTimeouts = () => { timeouts.forEach(clearTimeout); timeouts = []; };
+
+// ---------- Money and looks ----------
+const dress = (w: number) => applyLook(w, { theme: wallet.using('theme'), back: wallet.using('back'), flip: wallet.using('flip') });
+function drawFunds() {
+  for (const el of document.querySelectorAll('.funds')) el.innerHTML = price(wallet.coins, 'coins') + price(wallet.diamonds, 'diamonds');
+}
+const shop = new Shop(wallet, drawFunds, sound);
+function openShop(itemId?: string) {
+  stopLevel();
+  $('home').hidden = $('game').hidden = true;
+  $('shop').hidden = false;
+  window.scrollTo(0, 0);
+  shop.open(world, itemId);
+}
+
+function drawGift() {
+  $('gift').hidden = progress.nextLevel() <= DAILY_AFTER_LEVEL;
+  const waiting = wallet.dailyDay() !== null;
+  $('gift').classList.toggle('waiting', waiting);
+  $('gift').setAttribute('aria-label', waiting ? 'Daily reward, ready to collect' : 'Daily reward, collected today');
+}
+function showDaily() {
+  const today = wallet.dailyDay();
+  $('daily-text').textContent = today === null ? 'You have collected today\'s reward. Come back tomorrow for the next one.' : 'Come back daily. Day 7 pays the most.';
+  $('days').hidden = today === null;
+  $('days').innerHTML = DAILY.map((m, i) => `<li class="${i === today ? 'today' : i < (today ?? 0) ? 'past' : ''}"><strong>Day ${i + 1}</strong>${money(m)}</li>`).join('');
+  $('daily-ok').textContent = today === null ? 'OK' : 'Collect';
+  $<HTMLDialogElement>('daily').showModal();
+}
 
 // ---------- Home and map ----------
 let world = 0; // the world on the map
@@ -59,7 +96,7 @@ let world = 0; // the world on the map
 function showHome() {
   stopLevel();
   world = worldOf(progress.openAll ? level : progress.nextLevel());
-  $('game').hidden = true;
+  $('game').hidden = $('shop').hidden = true;
   $('home').hidden = false;
   drawHome();
   window.scrollTo(0, 0);
@@ -78,7 +115,9 @@ function drawHome() {
   const next = progress.nextLevel();
   $('play').textContent = `Play level ${next}`;
   $('play').dataset.level = String(next);
-  applyWorld(world);
+  dress(world);
+  drawFunds();
+  drawGift();
   const first = firstLevel(world), last = lastLevel(world);
   const { name, emblem } = WORLDS[world];
   $('world-name').textContent = name;
@@ -115,8 +154,10 @@ function turnWorld(step: number) {
 // ---------- Starting a level ----------
 function stopLevel() {
   over = true;
-  running = ready = peeking = false;
+  running = ready = peeking = choosing = false;
+  revealed = null;
   clearTimeouts();
+  clearEffects();
   stopMusic();
   afterInfo = () => {};
   $<HTMLDialogElement>('info').close();
@@ -132,7 +173,8 @@ function startLevel(n: number, again = false) {
   game = new Game(dealLevel(n), { group, cols, swap: twists.includes('swap'), slide: twists.includes('slide'), random });
   elapsedMs = bonusMs = 0;
   over = hintUsed = false;
-  applyWorld(worldOf(n));
+  world = worldOf(n);
+  dress(world);
 
   const board = $('board');
   board.className = cols >= 5 || rows >= 6 ? 'big' : '';
@@ -150,7 +192,7 @@ function startLevel(n: number, again = false) {
   $('note').textContent = '';
   $('twists').hidden = !twists.length;
   $('twists').textContent = `Twists: ${twists.map((t) => TWISTS[t].short).join(', ')}`;
-  $('home').hidden = true;
+  $('home').hidden = $('shop').hidden = true;
   $('game').hidden = false;
   window.scrollTo(0, 0);
   drawStatus();
@@ -171,7 +213,7 @@ function letPlay() {
 
 /** Shows every card for a moment, longer on bigger boards. */
 function showAllCards() {
-  ready = false;
+  ready = choosing = false;
   peeking = true;
   drawHint();
   drawCards();
@@ -207,7 +249,8 @@ const drawCards = () => game.cards.forEach(drawCard);
 function drawCard(card: Card, place: number) {
   const el = cardEls[card.id];
   const face = el.querySelector<HTMLElement>('.face')!;
-  const open = card.state !== 'down' || peeking;
+  const shown = peeking || revealed === card.id;
+  const open = card.state !== 'down' || shown;
   const { name, bg } = symbolOf(card.symbol);
   if (open && !face.firstChild) {
     face.style.background = bg;
@@ -216,7 +259,7 @@ function drawCard(card: Card, place: number) {
   if (!card.ice) el.querySelector('.ice')?.remove();
   if (!card.locked) el.querySelector('.bolt')?.remove();
   el.classList.toggle('open', open);
-  el.classList.toggle('peeking', peeking);
+  el.classList.toggle('peeking', shown);
   el.classList.toggle('matched', card.state === 'matched');
   const hidden = card.locked ? 'locked' : card.ice ? 'frozen' : 'face down';
   el.setAttribute('aria-label', `Card ${place + 1}, ${open ? name + (card.state === 'matched' ? ', matched' : '') : hidden}`);
@@ -241,7 +284,44 @@ function drawHand() {
   cardEls[game.cards[i].id].insertAdjacentHTML('beforeend', `<svg class="hand" viewBox="0 0 48 62" aria-hidden="true">${HAND}</svg>`);
 }
 
-const drawHint = () => { $('hint').hidden = over || !ready || hintUsed || progress.losses(level) < HINT_AFTER; };
+function drawHint() {
+  const free = !hintUsed && progress.losses(level) >= HINT_AFTER;
+  $('hint').hidden = over || !ready || !free;
+  // The paid hint: tap the bulb, then a card. Not needed while a free one is waiting.
+  $('reveal').hidden = over || (!ready && revealed === null) || free || level <= TUTORIAL_LEVELS;
+  $('reveal').classList.toggle('choosing', choosing);
+  const cost = hintPrice(level);
+  $('reveal-text').innerHTML = choosing ? 'Cancel' : price(cost, 'coins');
+  $('reveal').setAttribute('aria-label', choosing ? 'Cancel hint' : `Hint: see one card for ${cost} coins. You have ${wallet.coins}.`);
+  $('board').classList.toggle('choosing', choosing);
+  $('twists').hidden = choosing || !levelConfig(level).twists.length;
+  if (level > TUTORIAL_LEVELS) $('tip').textContent = choosing ? 'Tap a card to see it' : '';
+}
+
+function tapBulb() {
+  if (over || !ready || game.busy) return;
+  const missing = hintPrice(level) - wallet.coins;
+  if (!choosing && missing > 0) {
+    sound('locked');
+    note(`${plural(missing, 'more coin')} needed`);
+    say(`You need ${plural(missing, 'more coin')} for a hint.`);
+    return;
+  }
+  choosing = !choosing;
+  drawHint();
+}
+
+/** Paid hint: shows one card without using a move. The clock waits. */
+function reveal(card: Card) {
+  if (game.busy || card.state !== 'down' || !wallet.spendCoins(hintPrice(level))) return;
+  choosing = ready = false;
+  revealed = card.id;
+  sound('bonus');
+  say(symbolOf(card.symbol).name);
+  drawCards();
+  drawHint();
+  later(() => { revealed = null; drawCards(); letPlay(); }, REVEAL_MS);
+}
 
 function note(text: string) {
   const el = $('note');
@@ -274,14 +354,16 @@ function moveCards(moved: Card[]) {
 }
 
 // ---------- Playing ----------
-function tapCard(id: number) {
+function tapCard(id: number, x: number, y: number) {
   if (over || !ready) return;
   const place = game.cards.findIndex((c) => c.id === id);
+  if (choosing) { reveal(game.cards[place]); return; }
   const result = game.flip(place);
   if (result === 'ignored') return;
   const card = game.cards[place];
   const el = cardEls[id];
   const { name } = symbolOf(card.symbol);
+  burst(LOOKS.tap[wallet.using('tap') ?? ''], x, y);
   if (!running) { running = true; lastTick = performance.now(); }
   drawCards();
   drawStatus();
@@ -331,6 +413,7 @@ function tapCard(id: number) {
     case 'win':
       sound('match');
       buzz(25);
+      for (const c of game.cards) if (c.symbol === card.symbol) burstFrom(LOOKS.party[wallet.using('party') ?? ''], cardEls[c.id]);
       say(`${name}. Match found.`);
       if (level === 1) $('tip').textContent = 'A pair! Matched cards stay open.';
       if (card.symbol === HOURGLASS && levelConfig(level).timeLimit !== null) {
@@ -346,7 +429,8 @@ function tapCard(id: number) {
   const { moveLimit } = levelConfig(level);
   if (moveLimit !== null && game.moves >= moveLimit) {
     over = true; // no more taps, but let the player see the last cards
-    running = false;
+    running = choosing = false;
+    drawHint();
     clearTimeouts();
     later(() => lose('Out of moves'), MISS_MS);
   }
@@ -372,7 +456,11 @@ function win() {
   const seconds = Math.ceil(elapsedMs / 1000);
   const { goals: { three }, boss } = levelConfig(level);
   const got = starsFor(level, game.moves, Math.max(0, Math.ceil((elapsedMs - bonusMs) / 1000)));
+  // Nothing is saved or paid while the testing switch is on.
+  const pay = progress.openAll ? null : rewardFor(level, got, progress.best(level)?.stars ?? 0);
   progress.record(level, got, game.moves);
+  if (pay) wallet.add(pay);
+  const offer = progress.openAll ? null : wallet.offerAfterWin();
   $('board').classList.add('won');
   const time = three.seconds === null ? '' : ` in ${plural(seconds, 'second')}`;
   const goalTime = three.seconds === null ? '' : ` within ${three.seconds} seconds`;
@@ -384,6 +472,7 @@ function win() {
       got,
       title: last ? 'You finished them all!' : boss ? `${here} complete!` : got === 3 ? 'Perfect memory!' : got === 2 ? 'Well played!' : 'Level complete!',
       text: `You found every match with ${plural(game.moves, 'move')}${time}.${boss && !last ? ` Next stop: ${WORLDS[worldOf(level + 1)].name}.` : ''}`,
+      pay, offer,
       goal: got === 3 ? '' : `For 3 stars: ${three.moves} moves or fewer${goalTime}.`,
       main: last ? 'See the map' : `Play level ${level + 1}`,
       go: () => (last ? showMap() : startLevel(level + 1)),
@@ -405,7 +494,7 @@ function lose(title: string) {
 }
 
 let mainAction = () => {};
-function showResult(r: { got: number; title: string; text: string; goal: string; main: string; go: () => void }) {
+function showResult(r: { got: number; title: string; text: string; goal: string; main: string; go: () => void; pay?: Money | null; offer?: Item | null }) {
   $('result-stars').innerHTML = stars(r.got);
   $('result-stars').setAttribute('aria-label', `${r.got} of 3 stars`);
   $('result-title').textContent = r.title;
@@ -413,6 +502,14 @@ function showResult(r: { got: number; title: string; text: string; goal: string;
   $('result-goal').textContent = r.goal;
   $('result-main').textContent = r.main;
   $('result-again').hidden = r.got === 0; // "Try again" is already the main button
+  $('result-pay').innerHTML = r.pay ? money(r.pay, '+') : '';
+  const { offer } = r;
+  $('offer').hidden = !offer;
+  if (offer) {
+    $('offer-pic').innerHTML = thumb(offer.slot, offer.id, world);
+    $('offer-text').innerHTML = `You can now unlock the ${fullName(offer)} for ${price(offer.price, offer.currency)}`;
+    $('offer-see').dataset.item = offer.id;
+  }
   mainAction = r.go;
   $<HTMLDialogElement>('result').showModal();
 }
@@ -432,7 +529,9 @@ setInterval(() => {
 // ---------- Buttons ----------
 $('board').addEventListener('click', (e) => {
   const card = (e.target as HTMLElement).closest<HTMLElement>('.card');
-  if (card) tapCard(Number(card.dataset.id));
+  if (!card) return;
+  const r = card.getBoundingClientRect(); // a keyboard press has no position: use the middle
+  tapCard(Number(card.dataset.id), e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2);
 });
 $('home').addEventListener('click', (e) => {
   const button = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-level]');
@@ -448,6 +547,24 @@ $('twists').addEventListener('click', () => {
   ready = false;
   showInfo('Twists in this level', levelConfig(level).twists.map((t: Twist) => TWISTS[t]), 'Keep playing', letPlay);
 });
+$('reveal').addEventListener('click', tapBulb);
+$('open-shop').addEventListener('click', () => openShop());
+$('shop-back').addEventListener('click', () => { shop.close(); showHome(); });
+$('offer-see').addEventListener('click', (e) => openShop((e.currentTarget as HTMLElement).dataset.item));
+$('offer-no').addEventListener('click', () => { wallet.noThanks(); $('offer').hidden = true; $('result-main').focus(); });
+$('gift').addEventListener('click', showDaily);
+$('daily-ok').addEventListener('click', () => {
+  const got = wallet.collectDaily();
+  $<HTMLDialogElement>('daily').close();
+  if (!got) return;
+  sound('buy');
+  say(`Collected ${plural(got.coins, 'coin')}${got.diamonds ? ` and ${plural(got.diamonds, 'diamond')}` : ''}.`);
+  drawFunds();
+  drawGift();
+  burstFrom(LOOKS.party['party-stars'], document.querySelector('#home .funds')!);
+});
+$('test-money').hidden = !TESTING;
+$('test-money').addEventListener('click', () => { wallet.add({ coins: 1000, diamonds: 100 }); drawFunds(); sound('buy'); });
 $('info-ok').addEventListener('click', () => $<HTMLDialogElement>('info').close());
 $('info').addEventListener('close', () => { const then = afterInfo; afterInfo = () => {}; then(); });
 $('result-main').addEventListener('click', () => mainAction());
@@ -462,3 +579,4 @@ $('open-all').addEventListener('change', (e) => { progress.openAll = (e.target a
 $('fan').innerHTML = [0, 2, 7].map((s) => `<div class="face" style="background:${symbolOf(s).bg}">${symbolSvg(s)}</div>`).join('');
 drawMute();
 showHome();
+if (!$('gift').hidden && wallet.dailyDay() !== null) showDaily();

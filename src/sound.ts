@@ -23,6 +23,7 @@ const SOUNDS = {
   locked: () => { note(150, 0, 0.08, 0.1, 'square'); note(150, 0.1, 0.08, 0.1, 'square'); },
   boom: () => { note(90, 0, 0.5, 0.25, 'sawtooth'); note(55, 0.05, 0.6, 0.25, 'square'); },
   bonus: () => [784, 988, 1319].forEach((f, i) => note(f, i * 0.07, 0.2)),
+  buy: () => [988, 1319, 1568, 2093].forEach((f, i) => note(f, i * 0.06, 0.22, 0.08)),
   move: () => { note(300, 0, 0.18, 0.07, 'sine'); note(450, 0.1, 0.18, 0.07, 'sine'); },
   win: () => [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.11, 0.35)),
   lose: () => [392, 330, 262].forEach((f, i) => note(f, i * 0.16, 0.3, 0.1)),

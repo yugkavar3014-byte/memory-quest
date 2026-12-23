@@ -55,5 +55,6 @@ export function applyWorld(world: number): void {
   style.setProperty('--deep', deep);
   style.setProperty('--dot', dot);
   style.setProperty('--back', PATTERNS[pattern](...back));
+  style.setProperty('--world-back', PATTERNS[pattern](...back));
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', ground);
 }
