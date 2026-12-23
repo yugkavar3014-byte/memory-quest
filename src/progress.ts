@@ -11,6 +11,10 @@ const isBest = (b: any): b is Best =>
 export class Progress {
   private results: Record<number, Best> = {};
   private isMuted = false;
+  /** Losses in a row, for the one level the player is stuck on. */
+  private stuck = { level: 0, losses: 0 };
+  /** Testing only: opens every level and saves no results. Not remembered. */
+  openAll = false;
 
   constructor(private store: Store) {
     try {
@@ -20,12 +24,18 @@ export class Progress {
         const b = data?.best?.[n];
         if (isBest(b)) this.results[n] = { stars: b.stars, moves: b.moves };
       }
+      const s = data?.stuck;
+      if (Number.isInteger(s?.level) && Number.isInteger(s?.losses)) this.stuck = { level: s.level, losses: s.losses };
     } catch { /* Nothing saved, or it can't be read: start fresh. */ }
   }
 
   best(level: number): Best | undefined { return this.results[level]; }
-  isOpen(level: number): boolean { return level === 1 || !!this.results[level - 1]; }
-  totalStars(): number { return Object.values(this.results).reduce((sum, b) => sum + b.stars, 0); }
+  isOpen(level: number): boolean { return this.openAll || level === 1 || !!this.results[level - 1]; }
+  totalStars(from = 1, to = LEVEL_COUNT): number {
+    let sum = 0;
+    for (let n = from; n <= to; n++) sum += this.results[n]?.stars ?? 0;
+    return sum;
+  }
 
   /** The first unfinished level (or the last level when all are done). */
   nextLevel(): number {
@@ -34,6 +44,8 @@ export class Progress {
   }
 
   record(level: number, stars: number, moves: number): void {
+    if (this.stuck.level === level) this.stuck = { level: 0, losses: 0 };
+    if (this.openAll) return;
     const old = this.results[level];
     this.results[level] = {
       stars: Math.max(stars, old?.stars ?? 0),
@@ -42,12 +54,18 @@ export class Progress {
     this.save();
   }
 
+  recordLoss(level: number): void {
+    this.stuck = { level, losses: (this.stuck.level === level ? this.stuck.losses : 0) + 1 };
+    this.save();
+  }
+  losses(level: number): number { return this.stuck.level === level ? this.stuck.losses : 0; }
+
   get muted(): boolean { return this.isMuted; }
   set muted(value: boolean) { this.isMuted = value; this.save(); }
 
   private save(): void {
     try {
-      this.store.setItem(KEY, JSON.stringify({ best: this.results, muted: this.isMuted }));
+      this.store.setItem(KEY, JSON.stringify({ best: this.results, muted: this.isMuted, stuck: this.stuck }));
     } catch { /* Storage is blocked: progress lasts until the game closes. */ }
   }
 }

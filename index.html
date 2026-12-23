@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Memory Quest</title>
-<meta name="claude:search" content="Memory Quest is a card-matching memory game with 20 levels. The player taps cards to turn them over and find pairs of pictures such as a kite, mango, lotus and bell, earning up to three stars per level. Bright matchbox-label style on deep teal. Also called pairs, concentration or pelmanism.">
+<meta name="claude:search" content="Memory Quest is a card-matching memory game with 1000 levels in 20 themed worlds. The player taps cards to turn them over and find matching sets, earning up to three stars per level, with twists such as ice cards, bombs, locks, triples and moving cards, and a boss level every 50 levels. Bright matchbox-label style with a winding level map. Also called pairs, concentration or pelmanism.">
 <meta name="theme-color" content="#075a63">
 </head>
 <body>
@@ -15,9 +15,16 @@
     <p>Turn over two cards. Find every pair.</p>
     <button class="cta" id="play" type="button">Play level 1</button>
   </section>
-  <section class="levels" aria-labelledby="levels-title">
-    <header><h2 id="levels-title">Levels</h2><p id="total"></p></header>
-    <ol id="level-list"></ol>
+  <section class="levels" aria-labelledby="world-name">
+    <header class="world">
+      <button class="icon" id="world-prev" type="button" aria-label="Previous world"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="emblem" id="world-emblem" aria-hidden="true"></div>
+      <div class="about" aria-live="polite"><h2 id="world-name"></h2><p id="world-info"></p></div>
+      <button class="icon" id="world-next" type="button" aria-label="Next world"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </header>
+    <div class="map"><svg id="trail" viewBox="0 0 100 200" preserveAspectRatio="none" aria-hidden="true"></svg><ol id="level-list"></ol></div>
+    <p id="total"></p>
+    <label class="testing" id="testing"><input type="checkbox" id="open-all"> Testing: open every level (results aren't saved)</label>
   </section>
 </main>
 
@@ -29,11 +36,11 @@
     <button class="icon" id="mute" type="button" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16 9q3 3 0 6M19 6q5 6 0 12"/><path class="off" d="M17 9l5 6M22 9l-5 6"/></svg></button>
   </header>
   <div class="status">
-    <p><b id="moves">0</b> <span id="moves-word">moves</span></p>
-    <p id="timer" role="timer"></p>
+    <p id="moves-box"><b id="moves">0</b> <span id="moves-word">moves</span></p>
+    <p id="note" aria-hidden="true"></p><p id="timer" role="timer"></p>
   </div>
   <div id="board" role="group" aria-label="Cards"></div>
-  <p id="tip"></p>
+  <div class="foot"><p id="tip"></p><button class="chip" id="twists" type="button" hidden></button><button class="chip hint" id="hint" type="button" hidden>Free hint</button></div>
 </main>
 
 <dialog id="result" aria-labelledby="result-title">
@@ -43,6 +50,11 @@
   <p id="result-goal"></p>
   <button class="cta" id="result-main" type="button"></button>
   <div class="row"><button class="quiet" id="result-again" type="button">Play again</button><button class="quiet" id="result-home" type="button">Levels</button></div>
+</dialog>
+<dialog id="info" aria-labelledby="info-title">
+  <h2 id="info-title"></h2>
+  <div id="info-list"></div>
+  <button class="cta" id="info-ok" type="button">Start</button>
 </dialog>
 <p id="say" class="sr" aria-live="polite"></p>
 <script type="module" src="/src/main.ts"></script>

@@ -1,6 +1,7 @@
 # Memory Quest
 
-A card-matching memory game. Phase 1: levels 1 to 20.
+A card-matching memory game with 1000 levels in 20 worlds.
+Phases 1 and 2 of `PLAN.md` are done.
 
 - `npm install`: download the tools (first time only)
 - `npm run dev`: play it on your computer while you change it
@@ -9,12 +10,19 @@ A card-matching memory game. Phase 1: levels 1 to 20.
 
 Where things are, in `src/`:
 
-- `levels.ts`: grid sizes, timers and star goals. **Tune difficulty here.**
-- `game.ts`: the matching rules
+- `levels.ts`: the rules that make all 1000 levels. **Tune difficulty here.**
+- `game.ts`: the matching rules, and twists such as ice and bombs
+- `twists.ts`: what players read about each twist
+- `worlds.ts`: the name, colours and card backs of each world
 - `symbols.ts`: the card pictures
 - `progress.ts`: saving stars and unlocked levels on the device
 - `sound.ts`: sound effects
 - `main.ts` and `style.css`: what you see on screen
 
-Every player gets the same cards on the same level. A test guards this: if
-"keeps released layouts frozen" fails, undo the change that caused it.
+Every player gets the same cards on levels 1 to 500. Tests guard this: once
+the game is released, if a "frozen" test fails, undo the change that caused it.
+`tests/fair.test.ts` has a simulated player that plays every level, so no level
+is impossible.
+
+**Before release:** set `TESTING` to `false` in `src/main.ts`. It shows the
+switch that opens every level.
