@@ -61,8 +61,8 @@ const pair = (s) => card(null, s * .4, `transform:translate(${-s * .1}px,${-s * 
   await start(149); await play('5-boss', 7, false);
   await start(212); await p.evaluate(() => document.querySelector('#level-list .current').scrollIntoView({ block: 'end' })); await save('6-map');
   await start(60, { theme: 'theme-peacock', back: 'back-feather' }); await p.click('#open-shop'); await p.click('#tab-backs'); await save('7-shop');
-  await start(1); await p.click('#play'); await p.waitForTimeout(200);
-  for (let i = 0; i < 40 && !(await p.evaluate(() => document.getElementById('result').open)); i++) { await p.evaluate(() => { const h = document.querySelector('.hand'); if (h) h.parentElement.click(); }); await p.waitForTimeout(400); }
+  await start(0); await p.click('#play'); await p.waitForTimeout(200);
+  for (let i = 0; i < 40 && !(await p.evaluate(() => document.getElementById('result').open)); i++) { await p.evaluate(() => { (document.querySelector('.hand')?.parentElement ?? document.querySelector('#board .card:not(.open)'))?.click(); }); await p.waitForTimeout(400); }
   await p.waitForTimeout(700); await save('8-win');
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

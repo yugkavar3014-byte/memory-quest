@@ -29,7 +29,7 @@ import { WORLDS, firstLevel, lastLevel, worldOf } from './worlds';
 // Builds for the app stores never have them.
 const TESTING = import.meta.env.VITE_STORE !== '1' && (location.host !== new URL(SITE_URL).host || location.search === '?test');
 const MISS_MS = 800;        // how long a wrong set stays visible
-const TUTORIAL_LEVELS = 3;  // levels that show the pointing hand
+const TUTORIAL_LEVEL = 1;   // the hand shows how to make the first pair here, and nowhere else
 const HINT_AFTER = 3;       // losses in a row before a free hint is offered
 const BONUS_MS = 10_000;    // time won with the hourglass
 const BOMB_MS = 5_000;      // time lost to a bomb
@@ -210,7 +210,7 @@ function startLevel(n: number, again = false) {
 
   $('game').classList.toggle('boss', boss);
   $('level-name').textContent = boss ? `Boss ${n}` : `Level ${n}`;
-  $('tip').textContent = n === 1 ? 'Tap the card the hand points to.' : '';
+  $('tip').textContent = n !== TUTORIAL_LEVEL ? '' : progress.best(n) ? 'Find every pair.' : 'Tap the card the hand points to.';
   $('note').textContent = '';
   $('twists').hidden = !twists.length;
   $('twists').textContent = `Twists: ${twists.map((t) => TWISTS[t].short).join(', ')}`;
@@ -302,7 +302,8 @@ function drawStatus() {
 
 function drawHand() {
   document.querySelector('.hand')?.remove();
-  if (level > TUTORIAL_LEVELS || over || progress.best(level)) return;
+  const started = game.cards.some((c) => c.state === 'matched');
+  if (level !== TUTORIAL_LEVEL || started || over || progress.best(level)) return;
   const i = game.guide();
   if (i < 0) return;
   cardEls[game.cards[i].id].insertAdjacentHTML('beforeend', `<svg class="hand" viewBox="0 0 48 62" aria-hidden="true">${HAND}</svg>`);
@@ -312,14 +313,14 @@ function drawHint() {
   const free = !hintUsed && progress.losses(level) >= HINT_AFTER;
   $('hint').hidden = over || !ready || !free;
   // The paid hint: tap the bulb, then a card. Not needed while a free one is waiting.
-  $('reveal').hidden = over || (!ready && revealed === null) || free || level <= TUTORIAL_LEVELS;
+  $('reveal').hidden = over || (!ready && revealed === null) || free || level === TUTORIAL_LEVEL;
   $('reveal').classList.toggle('choosing', choosing);
   const cost = hintPrice(level);
   $('reveal-text').innerHTML = choosing ? 'Cancel' : price(cost, 'coins');
   $('reveal').setAttribute('aria-label', choosing ? 'Cancel hint' : `Hint: see one card for ${cost} coins. You have ${wallet.coins}.`);
   $('board').classList.toggle('choosing', choosing);
   $('twists').hidden = choosing || !levelConfig(level).twists.length;
-  if (level > TUTORIAL_LEVELS) $('tip').textContent = choosing ? 'Tap a card to see it' : challenge ? `Beat ${plural(challenge.moves, 'move')}` : '';
+  if (level !== TUTORIAL_LEVEL) $('tip').textContent = choosing ? 'Tap a card to see it' : challenge ? `Beat ${plural(challenge.moves, 'move')}` : '';
 }
 
 function tapBulb() {
@@ -408,7 +409,7 @@ function tapCard(id: number, x: number, y: number) {
     case 'pick':
       sound('flip');
       say(name);
-      if (level === 1) $('tip').textContent = 'Now find the card with the same picture.';
+      if (level === TUTORIAL_LEVEL && !game.moves && !progress.best(level)) $('tip').textContent = 'Now find the card with the same picture.';
       return;
     case 'bomb':
       sound('miss');
@@ -439,7 +440,7 @@ function tapCard(id: number, x: number, y: number) {
       buzz(25);
       for (const c of game.cards) if (c.symbol === card.symbol) burstFrom(LOOKS.party[wallet.using('party') ?? ''], cardEls[c.id]);
       say(`${name}. Match found.`);
-      if (level === 1) $('tip').textContent = 'A pair! Matched cards stay open.';
+      if (level === TUTORIAL_LEVEL) $('tip').textContent = 'A pair! Matched cards stay open. Now find the rest.';
       if (card.symbol === HOURGLASS && levelConfig(level).timeLimit !== null) {
         bonusMs += BONUS_MS;
         drawStatus();
