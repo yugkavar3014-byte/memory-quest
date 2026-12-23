@@ -19,8 +19,8 @@ const PROJECT: FirebaseOptions | null = {
 /** Turn on after setting up the Facebook app. */
 export const FACEBOOK_LOGIN = false;
 
-/** The game's public web address, such as "https://example.web.app/". Used in shared links. */
-export const SITE_URL = '';
+/** The game's public web address. Used in shared links. */
+export const SITE_URL = 'https://memory-quest-df472.web.app/';
 
 /** True only in test builds, which talk to practice servers on this computer. */
 export const EMULATOR = import.meta.env.VITE_EMULATOR === '1';

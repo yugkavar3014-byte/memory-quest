@@ -8,7 +8,8 @@
     "test": "vitest run",
     "check": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
-    "test:cloud": "CLOUD=1 npx -y firebase-tools@15 emulators:exec --project demo-memory-quest \"vitest run\""
+    "test:cloud": "CLOUD=1 npx -y firebase-tools@15 emulators:exec --project demo-memory-quest \"vitest run\"",
+    "deploy": "npm run build && npx -y firebase-tools@15 deploy --only hosting,firestore:rules"
   },
   "devDependencies": {
     "@fontsource/baloo-2": "^5.3.1",

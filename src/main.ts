@@ -23,7 +23,9 @@ import { TWISTS } from './twists';
 import { Wallet } from './wallet';
 import { WORLDS, firstLevel, lastLevel, worldOf } from './worlds';
 
-const TESTING = true;       // shows the testing switch and the free-money button. Set to false before release!
+// Testing tools: the "open every level" switch and the free-money button. On the
+// public address they only show when "?test" is added to it.
+const TESTING = location.host !== new URL(SITE_URL).host || location.search === '?test'; // Set to false before release!
 const MISS_MS = 800;        // how long a wrong set stays visible
 const TUTORIAL_LEVELS = 3;  // levels that show the pointing hand
 const HINT_AFTER = 3;       // losses in a row before a free hint is offered

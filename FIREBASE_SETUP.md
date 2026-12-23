@@ -43,11 +43,24 @@ wrong ones could expose players' data.
 These settings are not secret: every website that uses Firebase shows them.
 **Never** share a *service account key* or a *private key* file. The game doesn't need one.
 
-## 6. Give the game a web address
+## 6. Put the game online
 
-Google login needs a real web address, and so do challenge links. Once it has
-one, add it in **Authentication**, **Settings**, **Authorized domains**, and
-put it in `SITE_URL` in `src/cloud-config.ts`.
+The game's address is <https://memory-quest-df472.web.app>. To put the newest
+version there, open Cloud Shell in the Firebase console (the `>_` icon on the
+right) and run:
+
+```bash
+git clone https://github.com/yugkavar3014-byte/memory-quest.git && cd memory-quest && npm ci && npm run deploy
+```
+
+Next time, use this instead:
+
+```bash
+cd ~/memory-quest && git pull && npm ci && npm run deploy
+```
+
+This also publishes the safety rules. Add `?test` to the address to see the
+testing tools.
 
 ## Later: Facebook login
 

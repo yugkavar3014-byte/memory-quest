@@ -34,5 +34,6 @@ the game is released, if a "frozen" test fails, undo the change that caused it.
 `tests/fair.test.ts` has a simulated player that plays every level, so no level
 is impossible.
 
-**Before release:** set `TESTING` to `false` in `src/main.ts`. It shows the
+**Before release:** set `TESTING` to `false` in `src/main.ts`. On the public
+address it only works with `?test` at the end. It shows the
 switch that opens every level and the button that gives free coins.
