@@ -1,0 +1,33 @@
+// Small sounds made in code, so there are no audio files to download.
+let ctx: AudioContext | null = null;
+
+function note(freq: number, at: number, length: number, volume = 0.12, type: OscillatorType = 'triangle') {
+  if (!ctx) return;
+  const t = ctx.currentTime + at;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(t);
+  osc.stop(t + length);
+}
+
+const SOUNDS = {
+  flip: () => note(520, 0, 0.07, 0.07),
+  match: () => { note(660, 0, 0.14); note(990, 0.09, 0.25); },
+  miss: () => { note(220, 0, 0.14, 0.09); note(175, 0.1, 0.2, 0.09); },
+  win: () => [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.11, 0.35)),
+  lose: () => [392, 330, 262].forEach((f, i) => note(f, i * 0.16, 0.3, 0.1)),
+};
+
+export function play(name: keyof typeof SOUNDS, muted: boolean): void {
+  if (muted) return;
+  try {
+    ctx ??= new AudioContext();
+    if (ctx.state === 'suspended') void ctx.resume();
+    SOUNDS[name]();
+  } catch { /* No sound on this device: the game still works. */ }
+}
