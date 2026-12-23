@@ -3,14 +3,19 @@ import '@fontsource/baloo-2/latin-600.css';
 import '@fontsource/baloo-2/latin-700.css';
 import '@fontsource/baloo-2/latin-800.css';
 import './style.css';
+import { challengeHash, readLink, type Challenge } from './challenge';
+import { SITE_URL } from './cloud-config';
 import { $, money, plural, price } from './dom';
 import { DAILY, DAILY_AFTER_LEVEL, hintPrice, rewardFor, type Item, type Money } from './economy';
 import { burst, burstFrom, clearEffects } from './effects';
 import { Game, type Card } from './game';
 import { LAST_FIXED_LEVEL, LEVEL_COUNT, MOVE_LIMIT_START, TWIST_STARTS, WORLD_SIZE, dealLevel, levelConfig, starsFor, type Twist } from './levels';
 import { LOOKS, applyLook, thumb } from './looks';
+import { Online } from './online';
+import { Profile } from './profile';
 import { Progress } from './progress';
 import { seededRandom } from './rng';
+import { openShare } from './share';
 import { Shop, fullName } from './shop';
 import { play, startMusic, stopMusic } from './sound';
 import { HOURGLASS, KEY, symbolOf, symbolSvg } from './symbols';
@@ -44,6 +49,7 @@ const sound = (name: Parameters<typeof play>[0]) => play(name, progress.muted);
 const buzz = (pattern: number | number[]) => { try { navigator.vibrate?.(pattern); } catch { /* not supported */ } };
 const say = (text: string) => { $('say').textContent = text; };
 
+let challenge: Challenge | null = null; // set while playing against a friend's result
 let level = 1;
 let game = new Game([]);
 let cardEls: HTMLElement[] = []; // by card id, because cards can change place
@@ -63,16 +69,24 @@ const clearTimeouts = () => { timeouts.forEach(clearTimeout); timeouts = []; };
 
 // ---------- Money and looks ----------
 const dress = (w: number) => applyLook(w, { theme: wallet.using('theme'), back: wallet.using('back'), flip: wallet.using('flip') });
+const online = new Online(storage, progress, wallet, new Profile(storage), () => { if (!$('home').hidden) drawHome(); });
 function drawFunds() {
   for (const el of document.querySelectorAll('.funds')) el.innerHTML = price(wallet.coins, 'coins') + price(wallet.diamonds, 'diamonds');
 }
 const shop = new Shop(wallet, drawFunds, sound);
 function openShop(itemId?: string) {
   stopLevel();
-  $('home').hidden = $('game').hidden = true;
+  $('home').hidden = $('game').hidden = $('me').hidden = true;
   $('shop').hidden = false;
   window.scrollTo(0, 0);
   shop.open(world, itemId);
+}
+
+function openMe() {
+  $('home').hidden = true;
+  $('me').hidden = false;
+  window.scrollTo(0, 0);
+  online.open();
 }
 
 function drawGift() {
@@ -96,7 +110,8 @@ let world = 0; // the world on the map
 function showHome() {
   stopLevel();
   world = worldOf(progress.openAll ? level : progress.nextLevel());
-  $('game').hidden = $('shop').hidden = true;
+  challenge = null;
+  $('game').hidden = $('shop').hidden = $('me').hidden = true;
   $('home').hidden = false;
   drawHome();
   window.scrollTo(0, 0);
@@ -164,6 +179,9 @@ function stopLevel() {
   $<HTMLDialogElement>('result').close();
 }
 
+/** Starts a level normally, not as a challenge. */
+function playLevel(n: number) { challenge = null; startLevel(n); }
+
 function startLevel(n: number, again = false) {
   stopLevel();
   level = n;
@@ -192,7 +210,7 @@ function startLevel(n: number, again = false) {
   $('note').textContent = '';
   $('twists').hidden = !twists.length;
   $('twists').textContent = `Twists: ${twists.map((t) => TWISTS[t].short).join(', ')}`;
-  $('home').hidden = $('shop').hidden = true;
+  $('home').hidden = $('shop').hidden = $('me').hidden = true;
   $('game').hidden = false;
   window.scrollTo(0, 0);
   drawStatus();
@@ -201,7 +219,9 @@ function startLevel(n: number, again = false) {
     if (boss) startMusic(() => progress.muted || document.hidden);
     if (twists.includes('peek')) showAllCards(); else letPlay();
   };
-  const news = again || progress.best(n) ? null : newsFor(n);
+  const news = again ? null : challenge && !progress.isOpen(n) && twists.length
+    ? { title: 'Twists in this level', items: twists.map((t) => TWISTS[t]) } // the player may not know them yet
+    : progress.best(n) ? null : newsFor(n);
   if (news) showInfo(news.title, news.items, 'Start', begin); else begin();
 }
 
@@ -295,7 +315,7 @@ function drawHint() {
   $('reveal').setAttribute('aria-label', choosing ? 'Cancel hint' : `Hint: see one card for ${cost} coins. You have ${wallet.coins}.`);
   $('board').classList.toggle('choosing', choosing);
   $('twists').hidden = choosing || !levelConfig(level).twists.length;
-  if (level > TUTORIAL_LEVELS) $('tip').textContent = choosing ? 'Tap a card to see it' : '';
+  if (level > TUTORIAL_LEVELS) $('tip').textContent = choosing ? 'Tap a card to see it' : challenge ? `Beat ${plural(challenge.moves, 'move')}` : '';
 }
 
 function tapBulb() {
@@ -457,25 +477,30 @@ function win() {
   const { goals: { three }, boss } = levelConfig(level);
   const got = starsFor(level, game.moves, Math.max(0, Math.ceil((elapsedMs - bonusMs) / 1000)));
   // Nothing is saved or paid while the testing switch is on.
-  const pay = progress.openAll ? null : rewardFor(level, got, progress.best(level)?.stars ?? 0);
-  progress.record(level, got, game.moves);
-  if (pay) wallet.add(pay);
-  const offer = progress.openAll ? null : wallet.offerAfterWin();
+  // A challenge on a level the player hasn't reached is just for fun.
+  const counts = !progress.openAll && progress.isOpen(level);
+  const pay = !counts ? null : rewardFor(level, got, progress.best(level)?.stars ?? 0);
+  if (counts || progress.openAll) progress.record(level, got, game.moves);
+  if (pay) { wallet.add(pay); online.changed(); }
+  const offer = !counts || challenge ? null : wallet.offerAfterWin();
   $('board').classList.add('won');
   const time = three.seconds === null ? '' : ` in ${plural(seconds, 'second')}`;
   const goalTime = three.seconds === null ? '' : ` within ${three.seconds} seconds`;
   const here = WORLDS[worldOf(level)].name;
   const last = level === LEVEL_COUNT;
+  const next = counts || progress.openAll ? level + 1 : progress.nextLevel();
+  const dare = challenge;
+  finished = { level, moves: game.moves, stars: got, pictures: [...new Set(game.cards.map((c) => c.symbol))].filter((s) => s < 90).slice(0, 3) };
   later(() => {
     sound('win');
     showResult({
       got,
-      title: last ? 'You finished them all!' : boss ? `${here} complete!` : got === 3 ? 'Perfect memory!' : got === 2 ? 'Well played!' : 'Level complete!',
-      text: `You found every match with ${plural(game.moves, 'move')}${time}.${boss && !last ? ` Next stop: ${WORLDS[worldOf(level + 1)].name}.` : ''}`,
+      title: dare ? (game.moves < dare.moves ? 'You beat your friend!' : game.moves === dare.moves ? "It's a tie!" : 'So close!') : last ? 'You finished them all!' : boss ? `${here} complete!` : got === 3 ? 'Perfect memory!' : got === 2 ? 'Well played!' : 'Level complete!',
+      text: dare ? `You needed ${plural(game.moves, 'move')}. Your friend needed ${dare.moves}.` : `You found every match with ${plural(game.moves, 'move')}${time}.${boss && !last ? ` Next stop: ${WORLDS[worldOf(level + 1)].name}.` : ''}`,
       pay, offer,
-      goal: got === 3 ? '' : `For 3 stars: ${three.moves} moves or fewer${goalTime}.`,
-      main: last ? 'See the map' : `Play level ${level + 1}`,
-      go: () => (last ? showMap() : startLevel(level + 1)),
+      goal: dare || got === 3 ? '' : `For 3 stars: ${three.moves} moves or fewer${goalTime}.`,
+      main: last ? 'See the map' : `Play level ${next}`,
+      go: () => (last ? showMap() : playLevel(next)),
     });
   }, 1300);
 }
@@ -494,6 +519,7 @@ function lose(title: string) {
 }
 
 let mainAction = () => {};
+let finished = { level: 1, moves: 1, stars: 1, pictures: [0] }; // the last win, for sharing
 function showResult(r: { got: number; title: string; text: string; goal: string; main: string; go: () => void; pay?: Money | null; offer?: Item | null }) {
   $('result-stars').innerHTML = stars(r.got);
   $('result-stars').setAttribute('aria-label', `${r.got} of 3 stars`);
@@ -501,6 +527,9 @@ function showResult(r: { got: number; title: string; text: string; goal: string;
   $('result-text').textContent = r.text;
   $('result-goal').textContent = r.goal;
   $('result-main').textContent = r.main;
+  $('result-share').hidden = r.got === 0;
+  $('result-share').textContent = level <= LAST_FIXED_LEVEL ? 'Send a challenge' : 'Share';
+  $('result-ranks').hidden = r.got === 0 || level > LAST_FIXED_LEVEL || !online.hasFriends;
   $('result-again').hidden = r.got === 0; // "Try again" is already the main button
   $('result-pay').innerHTML = r.pay ? money(r.pay, '+') : '';
   const { offer } = r;
@@ -535,7 +564,7 @@ $('board').addEventListener('click', (e) => {
 });
 $('home').addEventListener('click', (e) => {
   const button = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-level]');
-  if (button) startLevel(Number(button.dataset.level));
+  if (button) playLevel(Number(button.dataset.level));
 });
 $('world-prev').addEventListener('click', () => turnWorld(-1));
 $('world-next').addEventListener('click', () => turnWorld(1));
@@ -549,7 +578,19 @@ $('twists').addEventListener('click', () => {
 });
 $('reveal').addEventListener('click', tapBulb);
 $('open-shop').addEventListener('click', () => openShop());
-$('shop-back').addEventListener('click', () => { shop.close(); showHome(); });
+$('shop-back').addEventListener('click', () => { shop.close(); online.changed(); showHome(); });
+$('open-me').addEventListener('click', openMe);
+$('me-back').addEventListener('click', () => { online.close(); showHome(); });
+$('result-share').addEventListener('click', () => {
+  const { level: n, moves, stars: got, pictures } = finished;
+  void openShare({
+    level: n, moves, stars: got, pictures,
+    text: `I finished level ${n} of Memory Quest in ${plural(moves, 'move')} with ${plural(got, 'star')}. Can you beat me?`,
+    link: SITE_URL && `${SITE_URL}${n <= LAST_FIXED_LEVEL ? challengeHash({ code: online.myCode, level: n, moves, stars: got }) : ''}`,
+  });
+});
+$('result-ranks').addEventListener('click', () => online.showLevel(level));
+$('ranks-close').addEventListener('click', () => $<HTMLDialogElement>('ranks').close());
 $('offer-see').addEventListener('click', (e) => openShop((e.currentTarget as HTMLElement).dataset.item));
 $('offer-no').addEventListener('click', () => { wallet.noThanks(); $('offer').hidden = true; $('result-main').focus(); });
 $('gift').addEventListener('click', showDaily);
@@ -559,12 +600,13 @@ $('daily-ok').addEventListener('click', () => {
   if (!got) return;
   sound('buy');
   say(`Collected ${plural(got.coins, 'coin')}${got.diamonds ? ` and ${plural(got.diamonds, 'diamond')}` : ''}.`);
+  online.changed();
   drawFunds();
   drawGift();
   burstFrom(LOOKS.party['party-stars'], document.querySelector('#home .funds')!);
 });
 $('test-money').hidden = !TESTING;
-$('test-money').addEventListener('click', () => { wallet.add({ coins: 1000, diamonds: 100 }); drawFunds(); sound('buy'); });
+$('test-money').addEventListener('click', () => { wallet.add({ coins: 1000, diamonds: 100 }); online.changed(); drawFunds(); sound('buy'); });
 $('info-ok').addEventListener('click', () => $<HTMLDialogElement>('info').close());
 $('info').addEventListener('close', () => { const then = afterInfo; afterInfo = () => {}; then(); });
 $('result-main').addEventListener('click', () => mainAction());
@@ -579,4 +621,19 @@ $('open-all').addEventListener('change', (e) => { progress.openAll = (e.target a
 $('fan').innerHTML = [0, 2, 7].map((s) => `<div class="face" style="background:${symbolOf(s).bg}">${symbolSvg(s)}</div>`).join('');
 drawMute();
 showHome();
-if (!$('gift').hidden && wallet.dailyDay() !== null) showDaily();
+// ---------- Links from friends ----------
+function openLink(): boolean {
+  const { challenge: dare, code } = readLink(location.hash);
+  if (!dare && !code) return false;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch { /* not allowed here */ }
+  if (code) void online.remember(code).catch(() => {});
+  if (!dare) { openMe(); return true; }
+  $('dare-stars').innerHTML = stars(dare.stars);
+  $('dare-text').textContent = `Your friend finished level ${dare.level} in ${plural(dare.moves, 'move')}. You get exactly the same cards. Can you do better?`;
+  $('dare-yes').onclick = () => { $<HTMLDialogElement>('dare').close(); challenge = dare; startLevel(dare.level); };
+  $<HTMLDialogElement>('dare').showModal();
+  return true;
+}
+$('dare-no').addEventListener('click', () => $<HTMLDialogElement>('dare').close());
+window.addEventListener('hashchange', () => { if (readLink(location.hash).code || readLink(location.hash).challenge) { showHome(); openLink(); } });
+if (!openLink() && !$('gift').hidden && wallet.dailyDay() !== null) showDaily();

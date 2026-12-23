@@ -24,6 +24,9 @@ export const DAILY: Money[] = [
 ];
 export const DAILY_AFTER_LEVEL = 3; // new players finish the tutorial first
 
+/** Diamonds for each friend who joins and finishes this level. The new friend gets the same. */
+export const REFERRAL = { diamonds: 50, level: 5, mostFriends: 20 };
+
 const HINT = { price: 30, perWorld: 2 };
 
 /** Shop suggestions: at most one, after this many wins. "No thanks" makes the next wait longer. */

@@ -87,6 +87,55 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .shop-link { display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 14px; border-radius: 12px; background: var(--deep); color: var(--paper); font-weight: 700; }
 .shop-link svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linejoin: round; }
 
+.avatar { padding: 0; background: none; flex: none; width: 46px; height: 46px; border-radius: 50%; }
+.face-pic { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 50%; border: 3px solid var(--paper); overflow: hidden; }
+.face-pic svg { width: 68%; }
+@media (max-width: 430px) { .shop-link { padding: 0 12px; } .shop-link span { position: absolute; clip-path: inset(50%); } .purse .funds { padding-inline: 10px; gap: 8px; } }
+
+/* Profile and friends */
+#me { max-width: 560px; margin: auto; padding: max(12px, env(safe-area-inset-top)) 14px max(32px, env(safe-area-inset-bottom)); }
+.who { display: flex; gap: 18px; align-items: center; margin: 20px 0 4px; }
+.who .avatar { width: 104px; height: 104px; }
+.who div { flex: 1; }
+#me label { font-weight: 600; font-size: 16px; }
+#me input { font: inherit; font-size: 19px; font-weight: 700; width: 100%; height: 50px; border: 0; border-radius: 12px; padding: 0 14px; background: var(--paper); color: var(--ink); }
+#me-news { font-weight: 700; min-height: 26px; margin-top: 8px; }
+#me section:not(.who) { background: var(--deep); border-radius: 16px; padding: 18px; margin-top: 14px; }
+#me h2 { font-size: 23px; line-height: 1.15; margin-bottom: 6px; }
+#me .small { font-size: 15px; line-height: 1.35; margin-top: 10px; }
+.login { display: block; width: 100%; min-height: 52px; margin-top: 12px; border-radius: 12px; background: var(--paper); color: var(--ink); font-weight: 700; font-size: 18px; }
+#login-facebook { background: #1864d9; color: #fff; }
+#me .cta { width: 100%; margin-top: 12px; }
+#me-code { font-size: 24px; letter-spacing: .08em; white-space: nowrap; }
+#friend-form { margin-top: 18px; }
+#friend-form div { display: flex; gap: 8px; }
+#friend-code { text-transform: uppercase; }
+#me section .chip { background: #ffffff26; min-height: 46px; flex: none; }
+#me section .chip.sure { background: var(--pink); }
+#me .row { gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+#friend-list, #ranks-list { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 10px; }
+#friend-list li, #ranks-list li { display: flex; align-items: center; gap: 12px; }
+#friend-list li > span:nth-child(2) { flex: 1; line-height: 1.25; }
+#friend-list strong { display: block; overflow-wrap: anywhere; }
+#friend-list .face-pic, #ranks-list .face-pic { width: 46px; flex: none; }
+button:disabled { opacity: .6; }
+#avatars { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 14px 0; }
+#avatars button { padding: 0; background: none; border-radius: 50%; }
+
+/* Sharing and challenges */
+#share-picture { display: block; width: 100%; aspect-ratio: 1; margin: 12px 0; border-radius: 12px; background: #ecebf3; }
+#share-text { user-select: all; -webkit-user-select: all; line-height: 1.35; overflow-wrap: anywhere; }
+#share-note { font-weight: 700; min-height: 24px; }
+#ranks-list { text-align: left; }
+#ranks-list li { padding: 6px 10px; border-radius: 12px; }
+#ranks-list .mine { background: #ffe3a6; }
+#ranks-list strong { flex: 1; overflow-wrap: anywhere; line-height: 1.2; }
+#dare-stars { display: flex; justify-content: center; gap: 6px; margin-bottom: 8px; }
+#dare-stars svg { width: 48px; fill: #d9dce5; }
+#dare-stars svg.got { fill: var(--marigold); }
+#dare .quiet, #delete .quiet, #pick-avatar .quiet { width: 100%; }
+.quiet.strong { color: #b3124f; }
+
 /* Shop */
 #shop { max-width: 620px; margin: auto; padding: max(12px, env(safe-area-inset-top)) 14px max(24px, env(safe-area-inset-bottom)); }
 #shop .bar { max-width: none; }

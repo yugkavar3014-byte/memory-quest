@@ -1,0 +1,67 @@
+rules_version = '2';
+// Who may read and write what. Anything not listed here is refused.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function me() { return request.auth.uid; }
+    function signedIn() { return request.auth != null; }
+    function codeOwner(code) { return get(/databases/$(database)/documents/codes/$(code)).data.uid; }
+    function pairId(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function friends(a, b) { return exists(/databases/$(database)/documents/friendships/$(pairId(a, b))); }
+
+    // A player's full save: private.
+    match /saves/{uid} {
+      allow read, delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['data'])
+        && request.resource.data.data is string && request.resource.data.data.size() < 200000;
+    }
+
+    // Nickname, picture and scores: only the player and their friends.
+    match /profiles/{uid} {
+      allow get: if signedIn() && (me() == uid || friends(me(), uid));
+      allow create, update: if signedIn() && me() == uid && validProfile(request.resource.data)
+        && getAfter(/databases/$(database)/documents/codes/$(request.resource.data.code)).data.uid == uid;
+      allow delete: if signedIn() && me() == uid;
+    }
+    function validProfile(p) {
+      return p.keys().hasOnly(['name', 'avatar', 'code', 'level', 'stars', 'moves'])
+        && p.name is string && p.name.size() > 0 && p.name.size() <= 16
+        && p.avatar is int && p.avatar >= 0 && p.avatar < 32
+        && p.level is int && p.level >= 1 && p.level <= 1000
+        && p.stars is int && p.stars >= 0 && p.stars <= 3000
+        && p.moves is string && p.moves.size() < 3000;
+    }
+
+    // Friend codes. A code can be looked up, but the list can't be browsed.
+    match /codes/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn() && code.matches('^[A-HJKMNP-Z2-9]{8}$')
+        && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == me();
+      allow delete: if signedIn() && resource.data.uid == me();
+    }
+
+    // Only someone who was given a player's code can become their friend.
+    match /friendships/{id} {
+      allow read, delete: if signedIn() && me() in resource.data.uids;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uids', 'code'])
+        && request.resource.data.uids is list && request.resource.data.uids.size() == 2
+        && me() in request.resource.data.uids
+        && codeOwner(request.resource.data.code) in request.resource.data.uids
+        && codeOwner(request.resource.data.code) != me()
+        && id == pairId(me(), codeOwner(request.resource.data.code));
+    }
+
+    // One invitation per new player. "done" is set when they finish level 5.
+    match /referrals/{uid} {
+      allow read, delete: if signedIn() && (me() == uid || me() == resource.data.from);
+      allow create: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['from', 'code', 'done'])
+        && request.resource.data.done == false
+        && request.resource.data.from != uid
+        && codeOwner(request.resource.data.code) == request.resource.data.from;
+      allow update: if signedIn() && me() == uid && resource.data.done == false && request.resource.data.done == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done']);
+    }
+  }
+}

@@ -2,7 +2,8 @@ import { LEVEL_COUNT } from './levels';
 
 export interface Best { stars: number; moves: number }
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
-const KEY = 'memory-quest:v1';
+export const PROGRESS_KEY = 'memory-quest:v1';
+const KEY = PROGRESS_KEY;
 
 const isBest = (b: any): b is Best =>
   !!b && [1, 2, 3].includes(b.stars) && Number.isInteger(b.moves) && b.moves > 0;
@@ -20,14 +21,23 @@ export class Progress {
     try {
       const data = JSON.parse(store.getItem(KEY) ?? 'null');
       this.isMuted = data?.muted === true;
-      for (let n = 1; n <= LEVEL_COUNT; n++) {
-        const b = data?.best?.[n];
-        if (isBest(b)) this.results[n] = { stars: b.stars, moves: b.moves };
-      }
+      this.read(data?.best);
       const s = data?.stuck;
       if (Number.isInteger(s?.level) && Number.isInteger(s?.losses)) this.stuck = { level: s.level, losses: s.losses };
     } catch { /* Nothing saved, or it can't be read: start fresh. */ }
   }
+
+  private read(best: any) {
+    this.results = {};
+    for (let n = 1; n <= LEVEL_COUNT; n++) {
+      const b = best?.[n];
+      if (isBest(b)) this.results[n] = { stars: b.stars, moves: b.moves };
+    }
+  }
+
+  /** For cloud saves. */
+  export(): Record<number, Best> { return { ...this.results }; }
+  adopt(best: unknown): void { this.read(best); this.save(); }
 
   best(level: number): Best | undefined { return this.results[level]; }
   isOpen(level: number): boolean { return this.openAll || level === 1 || !!this.results[level - 1]; }

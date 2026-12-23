@@ -10,7 +10,7 @@
 <body>
 <main id="home">
   <section class="poster">
-    <div class="purse"><p class="funds"></p><button class="icon" id="gift" type="button" aria-label="Daily reward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7q-5 0-5-3t5 3q0-6 5-3t-5 3"/></svg></button><button class="shop-link" id="open-shop" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1 13H5zM8 10V6a4 4 0 0 1 8 0v4"/></svg>Shop</button></div>
+    <div class="purse"><p class="funds"></p><button class="icon" id="gift" type="button" aria-label="Daily reward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7q-5 0-5-3t5 3q0-6 5-3t-5 3"/></svg></button><button class="shop-link" id="open-shop" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1 13H5zM8 10V6a4 4 0 0 1 8 0v4"/></svg><span>Shop</span></button><button class="avatar" id="open-me" type="button" aria-label="Profile and friends"></button></div>
     <div class="fan" id="fan" aria-hidden="true"></div>
     <h1>Memory Quest</h1>
     <p>Turn over two cards. Find every pair.</p>
@@ -59,6 +59,39 @@
   <div id="shop-items" role="tabpanel"></div>
 </main>
 
+<main id="me" hidden>
+  <header class="bar">
+    <button class="icon" id="me-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h1>Profile</h1>
+  </header>
+  <section class="who">
+    <button class="avatar" id="me-pic" type="button" aria-label="Choose a picture"></button>
+    <div><label for="me-name">Nickname</label><input id="me-name" type="text" maxlength="16" autocomplete="off" spellcheck="false"><p id="me-stats"></p></div>
+  </section>
+  <p id="me-news" role="status"></p>
+  <section id="me-soon"><h2>Login is coming soon</h2><p>For now your progress is saved on this device only.</p></section>
+  <section id="me-login">
+    <h2>Save your progress</h2>
+    <p>You are playing as a guest. Log in to keep your progress on any phone and to play with friends. You keep everything you have now.</p>
+    <button class="login" id="login-google" type="button">Continue with Google</button>
+    <button class="login" id="login-facebook" type="button">Continue with Facebook</button>
+    <p class="small">Friends only see your nickname, picture and results. Never your name or email.</p>
+  </section>
+  <section id="me-friends">
+    <h2>Friends</h2>
+    <p>Your friend code is <strong id="me-code"></strong></p>
+    <button class="cta" id="code-copy" type="button">Share my code</button>
+    <p class="small">When a new player uses your code and finishes level 5, you both get 50 diamonds.</p>
+    <form id="friend-form"><label for="friend-code">Friend's code</label><div><input id="friend-code" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="chip" id="friend-add" type="submit">Add friend</button></div></form>
+    <ul id="friend-list"></ul>
+  </section>
+  <section id="me-account">
+    <h2>Account</h2>
+    <p id="me-status"></p>
+    <div class="row"><button class="chip" id="log-out" type="button">Log out</button><button class="chip" id="delete-account" type="button">Delete account</button></div>
+  </section>
+</main>
+
 <dialog id="result" aria-labelledby="result-title">
   <div id="result-stars" role="img"></div>
   <h2 id="result-title"></h2>
@@ -68,6 +101,40 @@
   <button class="cta" id="result-main" type="button"></button>
   <div id="offer" hidden><span id="offer-pic"></span><p id="offer-text"></p><div class="row"><button class="quiet" id="offer-see" type="button">Preview</button><button class="quiet" id="offer-no" type="button">No thanks</button></div></div>
   <div class="row" id="result-row"><button class="quiet" id="result-again" type="button">Play again</button><button class="quiet" id="result-home" type="button">Levels</button></div>
+  <div class="row"><button class="quiet strong" id="result-share" type="button">Send a challenge</button><button class="quiet strong" id="result-ranks" type="button">Friends' results</button></div>
+</dialog>
+<dialog id="share" aria-labelledby="share-title">
+  <h2 id="share-title">Challenge a friend</h2>
+  <img id="share-picture" alt="">
+  <p id="share-text"></p>
+  <button class="cta" id="share-send" type="button">Share</button>
+  <p id="share-note" role="status"></p>
+  <div class="row"><button class="quiet" id="share-copy" type="button">Copy message</button><button class="quiet" id="share-close" type="button">Close</button></div>
+</dialog>
+<dialog id="ranks" aria-labelledby="ranks-title">
+  <h2 id="ranks-title"></h2>
+  <p>Fewest moves wins</p>
+  <ol id="ranks-list"></ol>
+  <button class="cta" id="ranks-close" type="button">Close</button>
+</dialog>
+<dialog id="dare" aria-labelledby="dare-title">
+  <div id="dare-stars" aria-hidden="true"></div>
+  <h2 id="dare-title">You have been challenged</h2>
+  <p id="dare-text"></p>
+  <button class="cta" id="dare-yes" type="button">Accept</button>
+  <button class="quiet" id="dare-no" type="button">Not now</button>
+</dialog>
+<dialog id="pick-avatar" aria-labelledby="avatar-title">
+  <h2 id="avatar-title">Choose a picture</h2>
+  <div id="avatars"></div>
+  <button class="quiet" id="avatar-close" type="button">Close</button>
+</dialog>
+<dialog id="delete" aria-labelledby="delete-title">
+  <h2 id="delete-title">Delete your account?</h2>
+  <p>This erases your levels, coins, diamonds, purchases and friends, here and online. It can't be undone.</p>
+  <p id="delete-news" role="status"></p>
+  <button class="cta" id="delete-no" type="button">Keep my account</button>
+  <button class="quiet" id="delete-yes" type="button">Delete everything</button>
 </dialog>
 <dialog id="daily" aria-labelledby="daily-title">
   <h2 id="daily-title">Daily reward</h2>
