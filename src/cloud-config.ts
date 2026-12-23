@@ -6,8 +6,15 @@ import type { FirebaseOptions } from 'firebase/app';
 //  firestore.rules is what keeps players' data safe.
 // ==========================================================================
 
-/** Paste your Firebase project's settings here. Until then, online features stay off. */
-const PROJECT: FirebaseOptions | null = null;
+/** The game's Firebase project. Set to null to switch all online features off. */
+const PROJECT: FirebaseOptions | null = {
+  apiKey: 'AIzaSyAmNCrYVeDgIyEcVIVirtoq1RM0oNHIJNI',
+  authDomain: 'memory-quest-df472.firebaseapp.com',
+  projectId: 'memory-quest-df472',
+  storageBucket: 'memory-quest-df472.firebasestorage.app',
+  messagingSenderId: '909312662569',
+  appId: '1:909312662569:web:8641652fb88cf23eb71038',
+};
 
 /** Turn on after setting up the Facebook app. */
 export const FACEBOOK_LOGIN = false;
